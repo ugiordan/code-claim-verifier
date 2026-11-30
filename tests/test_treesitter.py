@@ -320,3 +320,44 @@ class TestExtractionCache:
         key1 = _extraction_cache_key("/r.json", prov1)
         key2 = _extraction_cache_key("/r.json", prov2)
         assert key1 != key2
+
+
+class TestDeclarationFiltering:
+    def test_variable_declaration_not_a_function(self, backend, tmp_path):
+        """A variable name must not match FUNCTION_EXISTS."""
+        from code_claim_verifier.types import TypedClaim
+        from code_claim_verifier.engine import VerificationEngine
+
+        (tmp_path / "main.c").write_text(
+            "#include <stdio.h>\n"
+            "int global_counter = 42;\n"
+            "void real_function() { printf(\"%d\", global_counter); }\n"
+        )
+        engine = VerificationEngine(treesitter=backend)
+        claim = TypedClaim(
+            claim_type="FUNCTION_EXISTS",
+            parameters={"name": "global_counter"},
+            source_sentence="",
+        )
+        result = engine.verify_claims([claim], str(tmp_path), "c")
+        assert result[0].verdict == "REFUTED"
+
+    def test_function_prototype_in_header_found(self, backend, tmp_path):
+        """A function prototype in a .h file is a valid declaration."""
+        (tmp_path / "util.h").write_text(
+            "#ifndef UTIL_H\n"
+            "#define UTIL_H\n"
+            "int compute_value(int input);\n"
+            "#endif\n"
+        )
+        result = backend.function_exists("compute_value", str(tmp_path))
+        assert result is not None
+        assert result["file"] == "util.h"
+        assert result["line"] == 3
+
+    def test_typedef_not_a_function(self, backend, tmp_path):
+        (tmp_path / "types.h").write_text(
+            "typedef int my_int_t;\n"
+        )
+        result = backend.function_exists("my_int_t", str(tmp_path))
+        assert result == {}

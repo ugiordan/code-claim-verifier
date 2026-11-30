@@ -57,8 +57,8 @@ _FUNCTION_DEFINITION_NODES = {
         "function_expression", "arrow_function",
     },
     "rust": {"function_item"},
-    "c": {"function_definition", "declaration"},
-    "cpp": {"function_definition", "declaration", "method_declaration"},
+    "c": {"function_definition"},
+    "cpp": {"function_definition", "method_declaration"},
 }
 
 # Node types that represent a call expression.
@@ -68,7 +68,7 @@ _CALL_NODES = {
     "javascript": {"call_expression"},
     "typescript": {"call_expression"},
     "rust": {"call_expression", "macro_invocation"},
-    "c": {"call_expression", "init_declarator"},
+    "c": {"call_expression"},
     "cpp": {"call_expression"},
 }
 
@@ -212,8 +212,23 @@ def _walk(node):
                 break
 
 
+def _is_function_prototype(node) -> bool:
+    """Check whether a 'declaration' node declares a function.
+
+    Tree-sitter C uses 'declaration' for variables, typedefs, and
+    function prototypes alike; only those containing a
+    function_declarator are function declarations.
+    """
+    child = node.child_by_field_name("declarator")
+    while child is not None:
+        if child.type == "function_declarator":
+            return True
+        child = child.child_by_field_name("declarator")
+    return False
+
+
 def _find_in_repo(parser, language: str, name: str, repo_path: str):
-    """Search for a function definition, or None if not found."""
+    """Search for a function definition or prototype."""
     extensions = _SOURCE_EXTENSIONS.get(language, set())
     if not extensions:
         return None
@@ -227,6 +242,16 @@ def _find_in_repo(parser, language: str, name: str, repo_path: str):
             continue
         for node in _walk(tree.root_node):
             if node.type not in _FUNCTION_DEFINITION_NODES.get(language, set()):
+                # 'declaration' nodes are function prototypes only
+                # when they contain a function_declarator.
+                if node.type == "declaration" and _is_function_prototype(node):
+                    if _node_name(node, source) == name:
+                        rel = os.path.relpath(path, repo_path).replace(os.sep, "/")
+                        return {
+                            "file": rel,
+                            "line": node.start_point[0] + 1,
+                            "name": name,
+                        }
                 continue
             if _node_name(node, source) == name:
                 rel = os.path.relpath(path, repo_path).replace(os.sep, "/")
