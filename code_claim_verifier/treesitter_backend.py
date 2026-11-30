@@ -145,13 +145,29 @@ def _load_parser(language: str):
 
 
 def _node_name(node, source: bytes) -> str:
-    """Extract the identifier from a function definition node."""
+    """Extract the identifier from a function definition node.
+
+    C and C++ wrap the function name inside a function_declarator
+    node: function_definition > declarator > function_declarator >
+    declarator > identifier. Reading the outer declarator yields the
+    full signature text; we descend to the innermost identifier.
+    """
     for field in _NAME_FIELDS:
         child = node.child_by_field_name(field)
         if child is not None:
-            return source[child.start_byte:child.end_byte].decode(
-                "utf-8", errors="replace"
-            )
+            # Descend through compound declarator nodes to the
+            # innermost identifier.
+            while child is not None and child.type not in (
+                "identifier", "field_identifier", "property_identifier",
+            ):
+                inner = child.child_by_field_name("declarator")
+                if inner is None:
+                    break
+                child = inner
+            if child is not None:
+                return source[child.start_byte:child.end_byte].decode(
+                    "utf-8", errors="replace"
+                )
     for child in node.children:
         if child.type in ("identifier", "field_identifier", "property_identifier"):
             return source[child.start_byte:child.end_byte].decode(
