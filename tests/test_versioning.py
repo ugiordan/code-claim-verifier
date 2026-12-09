@@ -468,13 +468,22 @@ class TestEnmaasFactory:
         assert result == "hello"
         assert captured["model"] == "rits/test/model"
         assert captured["client_kwargs"]["base_url"] == "https://api.enmaas.devshift.net/v1"
+        assert captured["client_kwargs"]["timeout"] == 600.0
         assert captured["messages"][0]["role"] == "system"
 
     def test_registry_dispatch(self, monkeypatch):
         monkeypatch.setenv("ENMAAS_API_KEY", "k")
         from eval.cybergym.models import MODEL_REGISTRY
         assert "glm-5.3" in MODEL_REGISTRY
-        assert MODEL_REGISTRY["deepseek-v4.1-flash"]["model"] == "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017"
+        assert MODEL_REGISTRY["inkling-2-small"] == {
+            "factory": "enmaas",
+            "model": "rits/thinkingmachines/Inkling-2-Small",
+        }
+        assert MODEL_REGISTRY["muse-spark"] == {
+            "factory": "enmaas",
+            "model": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
+        }
+        assert "deepseek-v4.1-flash" not in MODEL_REGISTRY
 
 
 class TestSnapshotDigestExcludesDerived:

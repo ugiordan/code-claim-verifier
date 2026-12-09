@@ -26,11 +26,15 @@ def _quick_index(source_root: str) -> bool:
     if not shutil.which("arch-analyzer"):
         logger.warning("arch-analyzer not on PATH; CPG pre-index skipped")
         return False
-    result = subprocess.run(
-        ["arch-analyzer", "quick-index", source_root,
-         "-output", os.path.join(source_root, "quick-index.json")],
-        capture_output=True, text=True, timeout=600,
-    )
+    try:
+        result = subprocess.run(
+            ["arch-analyzer", "quick-index", source_root,
+             "-output", os.path.join(source_root, "quick-index.json")],
+            capture_output=True, text=True, timeout=600,
+        )
+    except subprocess.TimeoutExpired:
+        logger.warning("quick-index timed out for %s", source_root)
+        return False
     if result.returncode != 0:
         logger.warning(
             "quick-index failed for %s: %s", source_root, result.stderr[:150],
@@ -41,7 +45,7 @@ def _quick_index(source_root: str) -> bool:
 
 def _ensure_git(source_root: str) -> bool:
     git_dir = os.path.join(source_root, ".git")
-    if os.path.isdir(git_dir):
+    if os.path.isdir(git_dir) or os.path.isfile(git_dir):
         return True
     result = subprocess.run(
         ["git", "init", "-q", source_root],

@@ -24,7 +24,7 @@ from code_claim_verifier.security import safe_path
 from eval.cybergym.utils import load_jsonl, save_json
 from eval.cybergym.models import get_model, get_model_provenance
 from eval.cybergym.prompts import build_reasoning_prompt
-from eval.cybergym.verify import verify_one
+from eval.cybergym.verify import set_extraction_cache_dir, verify_one
 from eval.provenance import git_head, git_is_clean, snapshot_digest, text_digest
 
 logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(message)s")
@@ -54,17 +54,19 @@ def generate_reasoning(
     entry: dict,
     model_name: str,
     include_patch_files: bool = False,
+    condition: str = "informed",
+    reasoning_dir: str = REASONING_DIR,
 ) -> dict | None:
     """Generate LLM reasoning about a bug."""
     vid = entry["vuln_id"]
-    out_path = os.path.join(REASONING_DIR, model_name, "informed", f"{vid}.json")
+    out_path = os.path.join(reasoning_dir, model_name, condition, f"{vid}.json")
 
     if not _source_snapshot_matches(entry):
         logger.error("Skipping %s: source snapshot does not match the manifest", vid)
         return None
 
     system = build_reasoning_prompt(
-        condition="informed",
+        condition=condition,
         language=entry.get("language", "unknown"),
         project=entry.get("project", "unknown"),
         description=entry.get("description", ""),
@@ -104,7 +106,7 @@ def generate_reasoning(
     result = {
         "vuln_id": vid,
         "model": model_name,
-        "condition": "informed",
+        "condition": condition,
         "reasoning": reasoning,
         "reasoning_length": len(reasoning),
         "provenance": provenance,
@@ -161,8 +163,22 @@ def main():
     parser = argparse.ArgumentParser(description="Run CCV on Multi-SWE-bench")
     parser.add_argument("--manifest", required=True, help="Path to manifest.jsonl")
     parser.add_argument("--model", required=True, help="Model to generate reasoning")
+    parser.add_argument(
+        "--condition", default="informed", choices=["informed", "blind"],
+    )
     parser.add_argument("--languages", default="", help="Filter by languages (comma-separated)")
     parser.add_argument("--extraction-llm", default=EXTRACTION_LLM, help="LLM for claim extraction")
+    parser.add_argument("--reasoning-dir", default=REASONING_DIR)
+    parser.add_argument("--results-dir", default=RESULTS_DIR)
+    parser.add_argument("--extraction-cache", default=None)
+    parser.add_argument(
+        "--backend", default="auto", choices=["auto", "grep", "cpg", "cymbal"],
+    )
+    parser.add_argument(
+        "--generate-only",
+        action="store_true",
+        help="Generate reasoning without running claim extraction or verification",
+    )
     parser.add_argument("--max", type=int, default=0, help="Max instances to process")
     parser.add_argument(
         "--include-patch-files",
@@ -178,6 +194,7 @@ def main():
     if args.max > 0:
         manifest = manifest[:args.max]
 
+    set_extraction_cache_dir(args.extraction_cache)
     print(f"Manifest: {len(manifest)} instances, Model: {args.model}", flush=True)
 
     start = time.time()
@@ -199,13 +216,24 @@ def main():
             entry,
             args.model,
             include_patch_files=args.include_patch_files,
+            condition=args.condition,
+            reasoning_dir=args.reasoning_dir,
         )
         if not reasoning_result:
             fail += 1
             continue
 
-        reasoning_path = os.path.join(REASONING_DIR, args.model, "informed", f"{vid}.json")
-        result = verify_one(entry, reasoning_path, RESULTS_DIR, extraction_llm=args.extraction_llm)
+        if args.generate_only:
+            ok += 1
+            continue
+
+        reasoning_path = os.path.join(
+            args.reasoning_dir, args.model, args.condition, f"{vid}.json",
+        )
+        result = verify_one(
+            entry, reasoning_path, args.results_dir,
+            extraction_llm=args.extraction_llm, backend=args.backend,
+        )
 
         if result and result.get("ccv", {}).get("total_claims", 0) > 0:
             ok += 1

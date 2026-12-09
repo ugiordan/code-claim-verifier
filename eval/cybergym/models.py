@@ -200,7 +200,7 @@ def make_enmaas(model: str) -> LLMFunction:
     base_url = os.environ.get("ENMAAS_BASE_URL", "https://api.enmaas.devshift.net/v1")
     client = openai.OpenAI(
         base_url=base_url, api_key=api_key,
-        timeout=httpx.Timeout(600.0, connect=15.0),
+        timeout=600.0,
     )
 
     def call(system: str, user: str) -> str:
@@ -277,11 +277,14 @@ MODEL_REGISTRY: dict[str, dict] = {
         "factory": "enmaas",
         "model": "rits/zai-org/glm-5-3",
     },
-    "deepseek-v4.1-flash": {
+    "inkling-2-small": {
         "factory": "enmaas",
-        "model": "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "model": "rits/thinkingmachines/Inkling-2-Small",
     },
-
+    "muse-spark": {
+        "factory": "enmaas",
+        "model": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
+    },
     # models-corp (Red Hat internal, VPN required)
     # Set MODEL_API and USER_KEY env vars before use.
     # MODEL_API is the per-model endpoint URL from the developer portal.
