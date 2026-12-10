@@ -84,6 +84,13 @@ def main() -> None:
         help="Recompute existing result files instead of reusing them",
     )
     p_verify.add_argument(
+        "--model",
+        dest="models",
+        action="append",
+        default=None,
+        help="Limit verification to this generator model; may be repeated",
+    )
+    p_verify.add_argument(
         "--extraction-cache",
         default=None,
         help="Directory for cached extraction results; claims are extracted "
@@ -132,7 +139,7 @@ def main() -> None:
             run_preindex(args.manifest)
         run_verify(args.manifest, args.reasoning_dir, args.output_dir,
                    args.extraction_llm, args.with_judge, args.with_cymbal,
-                   force=args.force, backend=args.backend)
+                   force=args.force, backend=args.backend, models=args.models)
     elif args.stage == "analyze":
         from eval.cybergym.analyze import run_analyze
         run_analyze(args.results_dir, args.output_dir, args.manifest, args.allow_invalid)

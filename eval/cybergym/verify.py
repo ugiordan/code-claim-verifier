@@ -695,11 +695,17 @@ def run_verify(manifest_path: str, reasoning_dir: str, output_dir: str,
                with_judge: bool = False,
                with_cymbal: bool = False,
                backend: str = "auto",
-               force: bool = False) -> None:
+               force: bool = False,
+               models: list[str] | None = None) -> None:
     manifest = load_jsonl(manifest_path)
     manifest_by_id = {e["vuln_id"]: e for e in manifest}
 
-    for model_dir in sorted(os.listdir(reasoning_dir)):
+    model_dirs = sorted(os.listdir(reasoning_dir))
+    if models is not None:
+        allowed_models = set(models)
+        model_dirs = [model for model in model_dirs if model in allowed_models]
+
+    for model_dir in model_dirs:
         model_path = os.path.join(reasoning_dir, model_dir)
         if not os.path.isdir(model_path):
             continue

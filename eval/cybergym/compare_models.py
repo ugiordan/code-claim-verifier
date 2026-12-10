@@ -127,8 +127,8 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
         "accuracy_unit": "matched claim against patch-derived ground truth",
         "paired_unit": "per-instance accuracy on shared vuln_id values",
         "interpretation": (
-            "Descriptive comparison only. DeepSeek entries are partial "
-            "pre-migration outputs and are not a complete model run."
+            "Descriptive comparison only. Historical DeepSeek artifacts "
+            "are excluded from active model comparisons."
         ),
         "backends": {},
     }
@@ -137,6 +137,7 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
         grouped: dict[str, dict[str, dict]] = defaultdict(
             lambda: defaultdict(dict)
         )
+        historical: dict[str, set[str]] = defaultdict(set)
         if backend_dir.is_dir():
             for path in sorted(backend_dir.glob("*/*/*.json")):
                 result = load_json(str(path))
@@ -145,9 +146,23 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
                 model = result.get("model", path.parents[1].name)
                 condition = result.get("condition", path.parent.name)
                 vuln_id = result.get("vuln_id", path.stem)
+                if model == "deepseek-v4.1-flash":
+                    historical[condition].add(vuln_id)
+                    continue
                 grouped[f"{condition}"][model][vuln_id] = result
 
-        backend_report = {"conditions": {}}
+        backend_report = {
+            "conditions": {},
+            "historical_models": {
+                condition: {
+                    "deepseek-v4.1-flash": {
+                        "samples": len(vuln_ids),
+                        "used_for_comparison": False,
+                    },
+                }
+                for condition, vuln_ids in historical.items()
+            },
+        }
         for condition in ("informed", "blind"):
             models = grouped.get(condition, {})
             model_report = {}
@@ -157,7 +172,6 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
                 summary["coverage_fraction"] = round(
                     summary["samples"] / expected_count, 4
                 ) if expected_count else 0.0
-                summary["historical_partial_only"] = model == "deepseek-v4.1-flash"
                 model_report[model] = summary
 
             pairwise = {}
