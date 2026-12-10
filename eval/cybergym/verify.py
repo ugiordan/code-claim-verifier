@@ -696,7 +696,8 @@ def run_verify(manifest_path: str, reasoning_dir: str, output_dir: str,
                with_cymbal: bool = False,
                backend: str = "auto",
                force: bool = False,
-               models: list[str] | None = None) -> None:
+               models: list[str] | None = None,
+               conditions: list[str] | None = None) -> None:
     manifest = load_jsonl(manifest_path)
     manifest_by_id = {e["vuln_id"]: e for e in manifest}
 
@@ -709,7 +710,14 @@ def run_verify(manifest_path: str, reasoning_dir: str, output_dir: str,
         model_path = os.path.join(reasoning_dir, model_dir)
         if not os.path.isdir(model_path):
             continue
-        for condition_dir in sorted(os.listdir(model_path)):
+        condition_dirs = sorted(os.listdir(model_path))
+        if conditions is not None:
+            allowed_conditions = set(conditions)
+            condition_dirs = [
+                condition for condition in condition_dirs
+                if condition in allowed_conditions
+            ]
+        for condition_dir in condition_dirs:
             cond_path = os.path.join(model_path, condition_dir)
             if not os.path.isdir(cond_path):
                 continue

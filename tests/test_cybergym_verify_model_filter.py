@@ -8,9 +8,10 @@ def test_run_verify_filters_to_requested_models(monkeypatch, tmp_path):
     manifest.write_text(json.dumps({"vuln_id": "sample-1"}) + "\n")
     reasoning_dir = tmp_path / "reasoning"
     for model in ("glm-5.3", "deepseek-v4.1-flash"):
-        condition_dir = reasoning_dir / model / "informed"
-        condition_dir.mkdir(parents=True)
-        (condition_dir / "sample-1.json").write_text("{}")
+        for condition in ("informed", "blind"):
+            condition_dir = reasoning_dir / model / condition
+            condition_dir.mkdir(parents=True)
+            (condition_dir / "sample-1.json").write_text("{}")
 
     seen = []
 
@@ -24,8 +25,9 @@ def test_run_verify_filters_to_requested_models(monkeypatch, tmp_path):
         str(reasoning_dir),
         str(tmp_path / "results"),
         models=["glm-5.3"],
+        conditions=["blind"],
     )
 
     assert seen == [
-        str(reasoning_dir / "glm-5.3" / "informed" / "sample-1.json"),
+        str(reasoning_dir / "glm-5.3" / "blind" / "sample-1.json"),
     ]

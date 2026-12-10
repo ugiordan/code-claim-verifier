@@ -91,6 +91,14 @@ def main() -> None:
         help="Limit verification to this generator model; may be repeated",
     )
     p_verify.add_argument(
+        "--condition",
+        dest="conditions",
+        choices=["informed", "blind"],
+        action="append",
+        default=None,
+        help="Limit verification to this reasoning condition; may be repeated",
+    )
+    p_verify.add_argument(
         "--extraction-cache",
         default=None,
         help="Directory for cached extraction results; claims are extracted "
@@ -139,7 +147,8 @@ def main() -> None:
             run_preindex(args.manifest)
         run_verify(args.manifest, args.reasoning_dir, args.output_dir,
                    args.extraction_llm, args.with_judge, args.with_cymbal,
-                   force=args.force, backend=args.backend, models=args.models)
+                   force=args.force, backend=args.backend, models=args.models,
+                   conditions=args.conditions)
     elif args.stage == "analyze":
         from eval.cybergym.analyze import run_analyze
         run_analyze(args.results_dir, args.output_dir, args.manifest, args.allow_invalid)
