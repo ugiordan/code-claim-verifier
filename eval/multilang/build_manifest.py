@@ -61,9 +61,18 @@ def _validate_manifest_entry(candidate: dict) -> bool:
 def _select_top_cases(candidates: list[dict], per_language: int = 50) -> list[dict]:
     ready = [c for c in candidates if c.get("status") == CandidateStatus.READY]
     ready.sort(key=lambda c: (not c.get("test_success", False), c.get("osv_id", "")))
+    unique: list[dict] = []
+    seen_ids: set[str] = set()
+    for candidate in ready:
+        vuln_id = candidate.get("osv_id") or candidate.get("vuln_id", "")
+        if vuln_id and vuln_id in seen_ids:
+            continue
+        if vuln_id:
+            seen_ids.add(vuln_id)
+        unique.append(candidate)
 
     by_lang: dict[str, list[dict]] = {}
-    for c in ready:
+    for c in unique:
         lang = c.get("language", "unknown")
         by_lang.setdefault(lang, []).append(c)
 

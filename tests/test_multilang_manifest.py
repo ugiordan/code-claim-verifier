@@ -61,6 +61,17 @@ class TestSelectTopCases:
         assert len(selected) == 1
         assert selected[0]["osv_id"] == "GHSA-0002"
 
+    def test_deduplicates_osv_ids_before_language_sampling(self):
+        candidates = [
+            _make_candidate("GHSA-0001", "Go", CandidateStatus.READY),
+            _make_candidate("GHSA-0001", "Go", CandidateStatus.READY),
+            _make_candidate("GHSA-0002", "Go", CandidateStatus.READY),
+        ]
+        selected = _select_top_cases(candidates, per_language=5)
+        assert [entry["osv_id"] for entry in selected] == [
+            "GHSA-0001", "GHSA-0002",
+        ]
+
 
 class TestValidateManifestEntry:
     def test_valid_entry_passes(self):
