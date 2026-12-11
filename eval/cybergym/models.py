@@ -285,6 +285,10 @@ MODEL_REGISTRY: dict[str, dict] = {
         "factory": "enmaas",
         "model": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
     },
+    "deepseek-v4.1-flash": {
+        "factory": "enmaas",
+        "model": "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    },
     # models-corp (Red Hat internal, VPN required)
     # Set MODEL_API and USER_KEY env vars before use.
     # MODEL_API is the per-model endpoint URL from the developer portal.

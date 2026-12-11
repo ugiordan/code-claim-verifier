@@ -126,10 +126,7 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
         "expected_instances": expected_count,
         "accuracy_unit": "matched claim against patch-derived ground truth",
         "paired_unit": "per-instance accuracy on shared vuln_id values",
-        "interpretation": (
-            "Descriptive comparison only. Historical DeepSeek artifacts "
-            "are excluded from active model comparisons."
-        ),
+        "interpretation": "Descriptive comparison only.",
         "backends": {},
     }
     for backend in ("grep", "cpg", "cymbal"):
@@ -137,7 +134,6 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
         grouped: dict[str, dict[str, dict]] = defaultdict(
             lambda: defaultdict(dict)
         )
-        historical: dict[str, set[str]] = defaultdict(set)
         if backend_dir.is_dir():
             for path in sorted(backend_dir.glob("*/*/*.json")):
                 result = load_json(str(path))
@@ -146,23 +142,9 @@ def compare(results_root: str, expected_count: int = 1503) -> dict:
                 model = result.get("model", path.parents[1].name)
                 condition = result.get("condition", path.parent.name)
                 vuln_id = result.get("vuln_id", path.stem)
-                if model == "deepseek-v4.1-flash":
-                    historical[condition].add(vuln_id)
-                    continue
                 grouped[f"{condition}"][model][vuln_id] = result
 
-        backend_report = {
-            "conditions": {},
-            "historical_models": {
-                condition: {
-                    "deepseek-v4.1-flash": {
-                        "samples": len(vuln_ids),
-                        "used_for_comparison": False,
-                    },
-                }
-                for condition, vuln_ids in historical.items()
-            },
-        }
+        backend_report = {"conditions": {}}
         for condition in ("informed", "blind"):
             models = grouped.get(condition, {})
             model_report = {}
@@ -198,13 +180,20 @@ def compare_datasets(datasets: dict[str, tuple[str, int]]) -> dict:
     }
     return {
         "protocol": {
-            "active_generators": ["glm-5.3", "inkling-2-small", "muse-spark"],
+            "active_generators": [
+                "glm-5.3", "inkling-2-small", "muse-spark",
+                "deepseek-v4.1-flash",
+            ],
             "extractor": "glm-5.3",
             "conditions": ["informed", "blind"],
             "verification_backends": ["grep", "cpg", "cymbal"],
             "paid_models_used": [],
             "aggregation": "metrics are reported per dataset; no cross-dataset accuracy aggregate",
-            "deepseek": "historical partial CyberGym data only; no post-migration inference",
+            "deepseek": (
+                "resumed 2026-12-11 with owner approval ahead of endpoint "
+                "retirement; its pre-approval partial outputs are being "
+                "completed into full runs"
+            ),
         },
         "datasets": {
             name: {

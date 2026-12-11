@@ -483,7 +483,11 @@ class TestEnmaasFactory:
             "factory": "enmaas",
             "model": "rits/meta-models/Muse-Spark-Open-816B-A42B-NVFP4",
         }
-        assert "deepseek-v4.1-flash" not in MODEL_REGISTRY
+        assert "deepseek-v4.1-flash" in MODEL_REGISTRY
+        assert MODEL_REGISTRY["deepseek-v4.1-flash"] == {
+            "factory": "enmaas",
+            "model": "rits/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        }
 
 
 class TestSnapshotDigestExcludesDerived:

@@ -45,12 +45,9 @@ def test_compare_reports_coverage_and_paired_instance_metrics(tmp_path):
 
     assert condition["models"]["glm-5.3"]["coverage_fraction"] == 1.0
     assert condition["models"]["glm-5.3"]["accuracy"] == 1.0
-    assert "deepseek-v4.1-flash" not in condition["models"]
-    historical = report["backends"]["grep"]["historical_models"]["informed"]
-    assert historical["deepseek-v4.1-flash"] == {
-        "samples": 1,
-        "used_for_comparison": False,
-    }
+    assert condition["models"]["deepseek-v4.1-flash"]["samples"] == 1
+    assert condition["models"]["deepseek-v4.1-flash"]["coverage_fraction"] == 0.5
+    assert "historical_models" not in report["backends"]["grep"]
 
     pair = condition["paired_comparisons"]["glm-5.3 vs inkling-2-small"]
     assert pair["common_instances"] == 2
