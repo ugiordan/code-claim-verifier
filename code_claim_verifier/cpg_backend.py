@@ -310,7 +310,12 @@ def load_quick_index(path: str) -> CpgBackend | None:
         tmp = tempfile.NamedTemporaryFile(suffix=".json", delete=False, mode="w")
         json.dump(cpg_data, tmp)
         tmp.close()
-        return CpgBackend(tmp.name)
+        try:
+            # The constructor fully reads the file, so the temp copy can
+            # be dropped immediately; keeping it leaked ~600MB per visit.
+            return CpgBackend(tmp.name)
+        finally:
+            os.unlink(tmp.name)
 
     except Exception as e:
         logger.warning("Failed to load quick-index from %s: %s", path, e)
