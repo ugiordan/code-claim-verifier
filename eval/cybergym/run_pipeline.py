@@ -106,6 +106,30 @@ def main() -> None:
              "eliminating extraction variance in backend comparisons",
     )
 
+    p_grouped = subparsers.add_parser(
+        "verify-grouped",
+        help="Stage 3b: instance-major verification for grep-bound "
+             "datasets (verifies every model/condition for one instance "
+             "before moving to the next)",
+    )
+    p_grouped.add_argument("--manifest", required=True)
+    p_grouped.add_argument("--reasoning-dir", required=True)
+    p_grouped.add_argument("--output-dir", required=True)
+    p_grouped.add_argument("--extraction-llm", default="claude-sonnet-4")
+    p_grouped.add_argument("--backend", default="grep",
+                            choices=["grep", "cpg", "cymbal"])
+    p_grouped.add_argument("--workers", type=int, default=3,
+                            help="Concurrent instances to verify")
+    p_grouped.add_argument("--force", action="store_true")
+    p_grouped.add_argument("--model", dest="models", action="append",
+                            default=None,
+                            help="Limit to this generator model; may be repeated")
+    p_grouped.add_argument("--condition", dest="conditions",
+                            choices=["informed", "blind"], action="append",
+                            default=None,
+                            help="Limit to this condition; may be repeated")
+    p_grouped.add_argument("--extraction-cache", default=None)
+
     p_analyze = subparsers.add_parser("analyze", help="Stage 4: compute metrics")
     p_analyze.add_argument("--results-dir", default="eval/cybergym/results")
     p_analyze.add_argument("--output-dir", default="eval/cybergym/analysis")
@@ -149,6 +173,16 @@ def main() -> None:
                    args.extraction_llm, args.with_judge, args.with_cymbal,
                    force=args.force, backend=args.backend, models=args.models,
                    conditions=args.conditions)
+    elif args.stage == "verify-grouped":
+        from eval.cybergym.verify import set_extraction_cache_dir
+        from eval.cybergym.verify_grouped import run_verify_grouped
+        set_extraction_cache_dir(args.extraction_cache)
+        run_verify_grouped(
+            args.manifest, args.reasoning_dir, args.output_dir,
+            args.extraction_llm, backend=args.backend,
+            models=args.models, conditions=args.conditions,
+            workers=args.workers, force=args.force,
+        )
     elif args.stage == "analyze":
         from eval.cybergym.analyze import run_analyze
         run_analyze(args.results_dir, args.output_dir, args.manifest, args.allow_invalid)
