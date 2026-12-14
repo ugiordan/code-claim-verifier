@@ -26,20 +26,34 @@ def _quick_index(source_root: str) -> bool:
     if not shutil.which("arch-analyzer"):
         logger.warning("arch-analyzer not on PATH; CPG pre-index skipped")
         return False
+    out_path = os.path.join(source_root, "quick-index.json")
+    tmp_path = out_path + ".tmp"
     try:
         result = subprocess.run(
             ["arch-analyzer", "quick-index", source_root,
-             "-output", os.path.join(source_root, "quick-index.json")],
+             "-output", tmp_path],
             capture_output=True, text=True, timeout=600,
         )
     except subprocess.TimeoutExpired:
+        # Kill the partial output; a truncated index at the final path
+        # would be treated as an existing index by every later run and
+        # silently poison the CPG backend into its fallback path.
         logger.warning("quick-index timed out for %s", source_root)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
         return False
     if result.returncode != 0:
         logger.warning(
             "quick-index failed for %s: %s", source_root, result.stderr[:150],
         )
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
         return False
+    os.replace(tmp_path, out_path)
     return True
 
 
