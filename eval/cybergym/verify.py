@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections import OrderedDict
 
 from code_claim_verifier.types import TypedClaim, VerifiedClaim
 from code_claim_verifier.extractor import (
@@ -19,6 +20,30 @@ from eval.cybergym.utils import load_jsonl, load_json, save_json, normalize_clai
 from eval.provenance import snapshot_digest, text_digest
 
 logger = logging.getLogger(__name__)
+
+# CPG backends are loaded per reasoning file, but a repo's quick-index can
+# back hundreds of manifest instances and parsing a large one takes minutes.
+# Manifests group instances by project, so a tiny LRU keyed on the index
+# path lets a worker load each repo's graph once and reuse it for every
+# instance of that repo. Two entries cover the straddle when a worker
+# walks across a project boundary. Backends are read-only, so sharing one
+# across files is safe.
+_CPG_CACHE: "OrderedDict[str, object]" = OrderedDict()
+_CPG_CACHE_MAX = 2
+
+
+def _load_cpg_cached(qi_path: str):
+    """Load a CpgBackend for a quick-index, reusing the previous load."""
+    if qi_path in _CPG_CACHE:
+        _CPG_CACHE.move_to_end(qi_path)
+        return _CPG_CACHE[qi_path]
+    from code_claim_verifier.cpg_backend import load_quick_index
+    cpg = load_quick_index(qi_path)
+    _CPG_CACHE[qi_path] = cpg
+    _CPG_CACHE.move_to_end(qi_path)
+    while len(_CPG_CACHE) > _CPG_CACHE_MAX:
+        _CPG_CACHE.popitem(last=False)
+    return cpg
 
 
 def run_ccv_verification(claims: list[TypedClaim], source_root: str,
@@ -580,8 +605,7 @@ def verify_one(entry: dict, reasoning_path: str, output_dir: str,
         if backend in ("auto", "cpg"):
             qi_path = os.path.join(source_root, "quick-index.json")
             if os.path.isfile(qi_path):
-                from code_claim_verifier.cpg_backend import load_quick_index
-                cpg = load_quick_index(qi_path)
+                cpg = _load_cpg_cached(qi_path)
             elif backend == "cpg":
                 logger.warning(
                     "no quick-index.json for %s; CPG condition falls back "
