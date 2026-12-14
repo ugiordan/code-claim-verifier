@@ -23,7 +23,9 @@ def _run_grep(pattern: str, path: str, fixed: bool = False) -> list[str]:
     """Run grep subprocess and return matching lines. Returns empty list on no match.
 
     Filters to source file extensions to avoid scanning binaries and test data.
-    Uses 120s timeout for large repos.
+    The timeout is governed by CCV_GREP_TIMEOUT (default 600s): a timeout
+    returns no match, so it must comfortably exceed a full scan of the
+    largest tree in the corpus or slow claims silently read as absent.
     """
     import os
     # -H forces the filename prefix on every match. GNU grep omits it when
@@ -44,10 +46,16 @@ def _run_grep(pattern: str, path: str, fixed: bool = False) -> list[str]:
         for ext in _SOURCE_EXTENSIONS:
             cmd.extend(["--include", ext])
     cmd.extend([pattern, path])
+    # The verifier patterns are ASCII identifiers; the C locale skips
+    # multibyte decoding and is several times faster on large trees with
+    # no effect on the match outcome for these patterns.
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
     try:
         result = subprocess.run(
             cmd, capture_output=True, text=True,
-            timeout=120, errors="replace",
+            timeout=int(os.environ.get("CCV_GREP_TIMEOUT", "600")),
+            errors="replace", env=env,
         )
         if result.returncode == 0 and result.stdout.strip():
             return result.stdout.strip().split("\n")
