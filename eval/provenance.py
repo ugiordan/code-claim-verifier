@@ -26,34 +26,41 @@ def iter_snapshot_files(root: str) -> Iterator[tuple[str, str]]:
             yield os.path.relpath(path, root).replace(os.sep, "/"), path
 
 
-_SNAPSHOT_CACHE_FILE = os.environ.get("CCV_SNAPSHOT_CACHE")
 _SNAPSHOT_CACHE: dict[str, str] = {}
 _SNAPSHOT_CACHE_LOADED = False
 
 
+def _snapshot_cache_file() -> str | None:
+    """Cache location, read lazily so tests (and late exports) work."""
+    return os.environ.get("CCV_SNAPSHOT_CACHE")
+
+
 def _load_snapshot_cache() -> None:
     global _SNAPSHOT_CACHE_LOADED
-    if _SNAPSHOT_CACHE_LOADED or not _SNAPSHOT_CACHE_FILE:
-        _SNAPSHOT_CACHE_LOADED = True
+    if _SNAPSHOT_CACHE_LOADED:
+        return
+    _SNAPSHOT_CACHE_LOADED = True
+    cache_file = _snapshot_cache_file()
+    if not cache_file:
         return
     try:
         import json
-        with open(_SNAPSHOT_CACHE_FILE) as fh:
+        with open(cache_file) as fh:
             loaded = json.load(fh)
         if isinstance(loaded, dict):
             _SNAPSHOT_CACHE.update(loaded)
     except (OSError, ValueError):
         pass
-    _SNAPSHOT_CACHE_LOADED = True
 
 
 def _store_snapshot_cache(root: str, digest: str) -> None:
-    if not _SNAPSHOT_CACHE_FILE:
+    cache_file = _snapshot_cache_file()
+    if not cache_file:
         return
     _SNAPSHOT_CACHE[root] = digest
     try:
         import json
-        with open(_SNAPSHOT_CACHE_FILE, "w") as fh:
+        with open(cache_file, "w") as fh:
             json.dump(_SNAPSHOT_CACHE, fh)
     except OSError:
         pass
