@@ -265,6 +265,16 @@ def load_quick_index(path: str) -> CpgBackend | None:
                 "param_names": fn.get("params", []),
             })
 
+        # Name-keyed view of fn_index for fallback matching. Scanning
+        # fn_index per call edge is quadratic: a large index has ~80k
+        # functions and ~1.2M call edges, and most edges miss the exact
+        # (name, file) key, making each load take tens of minutes.
+        # Built from fn_index after ingestion so the per-name lists hold
+        # exactly the values and order the old linear scan produced.
+        fn_by_name: dict[str, list[str]] = {}
+        for (name, _file), node_id in fn_index.items():
+            fn_by_name.setdefault(name, []).append(node_id)
+
         for ep in data.get("http_endpoints") or []:
             nodes.append({
                 "id": f"ep_{ep['name']}_{ep.get('line', 0)}",
@@ -284,12 +294,12 @@ def load_quick_index(path: str) -> CpgBackend | None:
 
             caller_id = fn_index.get((caller_raw, caller_file))
             if not caller_id:
-                candidates = [v for (n, _), v in fn_index.items() if n == caller_raw]
+                candidates = fn_by_name.get(caller_raw)
                 caller_id = candidates[0] if candidates else f"fn_{caller_raw}__0"
 
             callee_id = fn_index.get((callee_name, callee_file))
             if not callee_id:
-                candidates = [v for (n, _), v in fn_index.items() if n == callee_name]
+                candidates = fn_by_name.get(callee_name)
                 callee_id = candidates[0] if candidates else f"fn_{callee_name}__0"
 
             cs_id = f"cs_{caller_id}_{callee_name}_{call.get('line', 0)}"
