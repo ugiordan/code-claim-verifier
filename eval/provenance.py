@@ -26,8 +26,54 @@ def iter_snapshot_files(root: str) -> Iterator[tuple[str, str]]:
             yield os.path.relpath(path, root).replace(os.sep, "/"), path
 
 
+_SNAPSHOT_CACHE_FILE = os.environ.get("CCV_SNAPSHOT_CACHE")
+_SNAPSHOT_CACHE: dict[str, str] = {}
+_SNAPSHOT_CACHE_LOADED = False
+
+
+def _load_snapshot_cache() -> None:
+    global _SNAPSHOT_CACHE_LOADED
+    if _SNAPSHOT_CACHE_LOADED or not _SNAPSHOT_CACHE_FILE:
+        _SNAPSHOT_CACHE_LOADED = True
+        return
+    try:
+        import json
+        with open(_SNAPSHOT_CACHE_FILE) as fh:
+            loaded = json.load(fh)
+        if isinstance(loaded, dict):
+            _SNAPSHOT_CACHE.update(loaded)
+    except (OSError, ValueError):
+        pass
+    _SNAPSHOT_CACHE_LOADED = True
+
+
+def _store_snapshot_cache(root: str, digest: str) -> None:
+    if not _SNAPSHOT_CACHE_FILE:
+        return
+    _SNAPSHOT_CACHE[root] = digest
+    try:
+        import json
+        with open(_SNAPSHOT_CACHE_FILE, "w") as fh:
+            json.dump(_SNAPSHOT_CACHE, fh)
+    except OSError:
+        pass
+
+
 def snapshot_digest(root: str) -> str:
-    """Hash file names and bytes for a repository snapshot."""
+    """Hash file names and bytes for a repository snapshot.
+
+    When CCV_SNAPSHOT_CACHE points to a writable file, digests are
+    cached persistently by absolute path. Benchmark trees are immutable
+    pinned snapshots and iter_snapshot_files excludes derived files, so
+    a tree's digest never changes; caching it avoids re-reading
+    gigabyte trees once per reasoning file, which dominated runtime on
+    both the local and cluster verification hosts.
+    """
+    _load_snapshot_cache()
+    key = os.path.abspath(root)
+    cached = _SNAPSHOT_CACHE.get(key)
+    if cached is not None:
+        return cached
     digest = hashlib.sha256()
     for relative, path in iter_snapshot_files(root):
         digest.update(relative.encode("utf-8"))
@@ -36,7 +82,9 @@ def snapshot_digest(root: str) -> str:
             while chunk := stream.read(1024 * 1024):
                 digest.update(chunk)
         digest.update(b"\0")
-    return digest.hexdigest()
+    result = digest.hexdigest()
+    _store_snapshot_cache(key, result)
+    return result
 
 
 def text_digest(value: str) -> str:
