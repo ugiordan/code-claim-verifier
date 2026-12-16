@@ -148,6 +148,28 @@ CLAIM_SCHEMAS: dict[str, dict] = {
         },
         "required": ["flag"],
     },
+    "RBAC_RESOURCE_SERVED": {
+        "description": (
+            "Assert that the repository serves an (API group, resource) "
+            "pair, verified against CRD manifests and Go API group "
+            "markers in the tree"
+        ),
+        "parameters": {
+            "api_group": {
+                "type": "str",
+                "description": "The RBAC rule's apiGroups value",
+            },
+            "resource": {
+                "type": "str",
+                "description": (
+                    "The RBAC rule's resources value; a subresource "
+                    "suffix (e.g. auths/status) validates against the "
+                    "base plural"
+                ),
+            },
+        },
+        "required": ["api_group", "resource"],
+    },
 }
 
 _MAX_STDIN_BYTES = 102400

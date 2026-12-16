@@ -19,6 +19,7 @@ from code_claim_verifier.verifiers.vex_claims import (
     verify_redhat_vex_status,
 )
 from code_claim_verifier.verifiers.security_claims import verify_absence, verify_mitigation_exists, verify_entry_point
+from code_claim_verifier.verifiers.rbac_claims import verify_rbac_resource_served
 from code_claim_verifier.verifiers.auth_claims import verify_call_chain, verify_default_value, verify_config_flag
 
 # Controlled vocabulary for VerifiedClaim.verification_source, derived from
@@ -91,6 +92,7 @@ VERIFIER_REGISTRY: dict[str, callable] = {
     "ABSENCE": verify_absence,
     "MITIGATION_EXISTS": verify_mitigation_exists,
     "ENTRY_POINT": verify_entry_point,
+    "RBAC_RESOURCE_SERVED": verify_rbac_resource_served,
     "CALL_CHAIN": verify_call_chain,
     "DEFAULT_VALUE": verify_default_value,
     "CONFIG_FLAG": verify_config_flag,
