@@ -607,6 +607,13 @@ def verify_one(entry: dict, reasoning_path: str, output_dir: str,
         extraction_retried = False
         if cached_claims is not None:
             claims = cached_claims
+            # Re-normalize cached claims so alias mappings added after
+            # the cache entry was written are still applied. The
+            # canonicalizer is idempotent: already-canonical parameters
+            # pass through unchanged, and the new alias promotions
+            # (pattern→content, import→module, etc.) fix claims that
+            # the old normalizer left as UNVERIFIABLE.
+            claims = _normalize_claims(claims)
             extraction_cached = True
         else:
             extractor_llm = get_model(extraction_llm)

@@ -42,6 +42,15 @@ Rules:
 - For MITIGATION_EXISTS, include a concrete source-code string in "pattern" and
   the containing relative "file". Put a prose explanation in "mitigation" only
   as optional context; prose alone is not executable evidence.
+- For ABSENCE, include a concrete source-code string in "pattern" that can be
+  found with grep (a function name, a code snippet, a quoted literal). A prose
+  description like "dangerous use of unsafe functions" is NOT a pattern;
+  "eval(" or "shell=True" IS. If the reasoning does not identify a concrete
+  searchable string, do NOT extract an ABSENCE claim.
+- For LINE_CONTENT, include the exact "content" substring to search for and the
+  relative "path". Include "line" only when the reasoning names a line number.
+- For IMPORT_EXISTS, include the module name in "module" (e.g. "os.path",
+  "numpy.linalg"), not in "import" or "package".
 - Do NOT extract opinions, recommendations, or quality judgments
 - Do NOT extract claims about what SHOULD be done
 - Each claim must be independently verifiable against the codebase
