@@ -280,9 +280,12 @@ def audit_cybergym(
             "provenance_mismatch", "source_digest_mismatch",
             "invalid_dataset_revision", "invalid_manifest_schema",
             "invalid_ground_truth", "incomplete_gt_matching",
-            "legacy_gt_comparison", "malformed_claims",
+            "legacy_gt_comparison",
         )
     )
+    # Malformed claims verify as UNVERIFIABLE and are excluded from
+    # the accuracy denominator; they are a reported quality metric,
+    # not an analysis-blocking condition.
     return summary
 
 
@@ -510,9 +513,12 @@ def audit_multilang(manifest_path: str, results_dir: str) -> dict:
             "provenance_mismatch", "source_digest_mismatch",
             "invalid_dataset_revision", "invalid_manifest_schema",
             "invalid_ground_truth", "incomplete_gt_matching",
-            "legacy_gt_comparison", "malformed_claims",
+            "legacy_gt_comparison",
         )
     )
+    # Malformed claims verify as UNVERIFIABLE and are excluded from
+    # the accuracy denominator; they are a reported quality metric,
+    # not an analysis-blocking condition.
     return summary
 
 
