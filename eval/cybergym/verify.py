@@ -80,6 +80,17 @@ def _canonicalize_parameters(claim_type: str, parameters: dict) -> dict:
                 if alias in normalized:
                     normalized["path"] = normalized[alias]
                     break
+            else:
+                # The extractor often emits 'name' for FILE_EXISTS; only
+                # promote it when the value looks like a file path
+                # (contains a path separator or a file extension), not
+                # a long descriptive string.
+                name_val = normalized.get("name")
+                if isinstance(name_val, str) and (
+                    "/" in name_val
+                    or (("." in name_val) and len(name_val) < 100)
+                ):
+                    normalized["path"] = name_val
         for alias in ("file", "filename"):
             normalized.pop(alias, None)
     elif claim_type in _FILE_SCOPED_CLAIM_TYPES:
@@ -95,10 +106,20 @@ def _canonicalize_parameters(claim_type: str, parameters: dict) -> dict:
             normalized["content"] = normalized["expected_content"]
         elif "expected" in normalized and isinstance(normalized["expected"], str):
             normalized["content"] = normalized["expected"]
+        elif "pattern" in normalized and isinstance(normalized["pattern"], str):
+            # The extractor emits the search text as 'pattern' when it
+            # cannot pinpoint a line number; the content search does not
+            # require one, so promote it and default the line to 0.
+            normalized["content"] = normalized["pattern"]
+            normalized.pop("pattern", None)
     if claim_type == "LINE_CONTENT":
         normalized.pop("expected_content", None)
         if isinstance(normalized.get("expected"), str):
             normalized.pop("expected", None)
+        if "line" not in normalized:
+            # A missing line number does not block the content search.
+            normalized["line"] = 0
+        normalized.pop("pattern", None)
     if claim_type == "FILE_CLASSIFICATION":
         if "category" not in normalized and "classification" in normalized:
             normalized["category"] = normalized["classification"]
@@ -107,6 +128,35 @@ def _canonicalize_parameters(claim_type: str, parameters: dict) -> dict:
         if "dep_type" not in normalized and "type" in normalized:
             normalized["dep_type"] = normalized["type"]
         normalized.pop("type", None)
+    if claim_type == "IMPORT_EXISTS" and "module" not in normalized:
+        # The extractor emits 'import', 'package', or 'name' for the
+        # module to check; promote the first concrete string to the
+        # canonical 'module' key so the verifier can process it.
+        for alias in ("import", "package", "name"):
+            if alias in normalized and isinstance(normalized[alias], str) \
+                    and normalized[alias].strip():
+                normalized["module"] = normalized[alias]
+                break
+        for alias in ("import", "package"):
+            normalized.pop(alias, None)
+    if claim_type == "ENTRY_POINT" and not (
+        normalized.get("name") or normalized.get("location")
+    ):
+        for alias in ("function", "entry", "method"):
+            if alias in normalized and isinstance(normalized[alias], str) \
+                    and normalized[alias].strip():
+                normalized["name"] = normalized[alias]
+                break
+    if claim_type == "ABSENCE" and "pattern" not in normalized:
+        # The extractor often emits a description ('what') or shorthand
+        # ('missing', 'item', 'absent'); promote the first value that
+        # looks like a concrete search pattern. Vague descriptions stay
+        # unmapped and verify as UNVERIFIABLE, which is correct.
+        for alias in ("missing", "item", "absent", "what"):
+            if alias in normalized and isinstance(normalized[alias], str) \
+                    and normalized[alias].strip():
+                normalized["pattern"] = normalized[alias]
+                break
     for key in ("path", "file"):
         if isinstance(normalized.get(key), str):
             normalized[key] = _normalize_path(normalized[key])

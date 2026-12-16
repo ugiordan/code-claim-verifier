@@ -359,6 +359,9 @@ def _resolve_patch_file(source_root: str, patch_path: str) -> str | None:
 
     Patch paths are relative to the project root, which is the source
     root; the src-vul parent is tried as a fallback for harness files.
+    Logs a warning when no candidate exists, so a patch-source version
+    mismatch is visible at prepare time instead of surfacing only in
+    the audit as an unvalidated-GT entry.
     """
     candidates = [
         os.path.join(source_root, patch_path),
@@ -367,6 +370,11 @@ def _resolve_patch_file(source_root: str, patch_path: str) -> str | None:
     for candidate in candidates:
         if os.path.isfile(candidate):
             return candidate
+    logger.warning(
+        "Patch file %r does not resolve against source root %r; "
+        "the patch may reference a post-fix file layout",
+        patch_path, source_root,
+    )
     return None
 
 
