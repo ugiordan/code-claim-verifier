@@ -1,28 +1,93 @@
-name: Release guard
+name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the v prefix (e.g. 0.11.0)"
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  check-version:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify pyproject.toml version matches the pushed tag
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate version input
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PYPROJECT_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
-          if [ -z "$PYPROJECT_VERSION" ]; then
-            echo "::error::no version field found in pyproject.toml"
+          set -euo pipefail
+          if ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$INPUT_VERSION"; then
+            echo "::error::version must look like X.Y.Z, got '$INPUT_VERSION'"
             exit 1
           fi
-          if [ "$PYPROJECT_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::pyproject.toml says $PYPROJECT_VERSION but tag is $GITHUB_REF_NAME"
+          if git ls-remote --exit-code --tags origin "v$INPUT_VERSION" >/dev/null 2>&1; then
+            echo "::error::tag v$INPUT_VERSION already exists"
             exit 1
           fi
-          echo "pyproject.toml version $PYPROJECT_VERSION matches tag $GITHUB_REF_NAME"
+          CURRENT=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+          if [ -z "$CURRENT" ]; then
+            echo "::error::cannot read version from pyproject.toml"
+            exit 1
+          fi
+          LOWEST=$(printf '%s\n' "$CURRENT" "$INPUT_VERSION" | sort -V | head -1)
+          if [ "$LOWEST" = "$INPUT_VERSION" ]; then
+            echo "::error::requested $INPUT_VERSION is not newer than current $CURRENT"
+            exit 1
+          fi
+
+      - name: Import release signing key
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          git_user_signingkey: true
+          git_commit_gpgsign: true
+          git_tag_gpgsign: true
+
+      - name: Configure committer identity
+        run: |
+          git config user.name "Ugo Giordano"
+          git config user.email "ugiordan@redhat.com"
+
+      - name: Bump version and commit
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sed -i "s/^version = \".*\"/version = \"$INPUT_VERSION\"/" pyproject.toml
+          git add pyproject.toml
+          git commit -S -s -m "chore(release): bump version to $INPUT_VERSION"
+
+      - name: Run tests
+        run: |
+          python -m pip install ".[test]"
+          python -m pytest
+
+      - name: Tag and push
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git tag -s "v$INPUT_VERSION" -m "v$INPUT_VERSION"
+          git push origin main "v$INPUT_VERSION"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "v$INPUT_VERSION" --verify-tag --generate-notes
