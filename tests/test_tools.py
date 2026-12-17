@@ -51,9 +51,11 @@ class TestToolSchemas:
         assert names == {"extract_claims", "verify_claim", "verify_all", "list_claim_types"}
 
     def test_verify_claim_tool_has_enum(self):
+        from code_claim_verifier.cli import CLAIM_SCHEMAS
+
         tools = CodeClaimVerifier.default_tools()
         verify_tool = [t for t in tools if t["name"] == "verify_claim"][0]
         claim_type_prop = verify_tool["input_schema"]["properties"]["claim_type"]
         assert "enum" in claim_type_prop
         assert "FILE_EXISTS" in claim_type_prop["enum"]
-        assert len(claim_type_prop["enum"]) == 17
+        assert set(claim_type_prop["enum"]) == set(CLAIM_SCHEMAS)

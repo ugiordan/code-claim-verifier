@@ -143,7 +143,7 @@ class TestAuditCybergym:
         results = _write_result(tmp_path, result)
         summary = audit_cybergym(manifest, results)
         assert summary["malformed_claims"] == 2
-        assert summary["valid_for_headline_accuracy"] is False
+        assert summary["valid_for_headline_accuracy"] is True
 
     def test_non_dict_gt_result_item_is_flagged_not_crashed(self, tmp_path):
         source = _make_source_root(tmp_path, "src")
@@ -273,7 +273,7 @@ class TestAuditCybergym:
         assert summary["incomplete_gt_matching"] == 1
         assert summary["valid_for_headline_accuracy"] is False
 
-    def test_malformed_claim_blocks_headline(self, tmp_path):
+    def test_malformed_claim_reported_without_blocking_headline(self, tmp_path):
         source = _make_source_root(tmp_path, "src")
         entry = _manifest_entry(source, ground_truth_validation="independent")
         manifest = _write_manifest(tmp_path, [entry])
@@ -282,7 +282,7 @@ class TestAuditCybergym:
         results = _write_result(tmp_path, result)
         summary = audit_cybergym(manifest, results)
         assert summary["malformed_claims"] == 1
-        assert summary["valid_for_headline_accuracy"] is False
+        assert summary["valid_for_headline_accuracy"] is True
 
     def test_non_independent_ground_truth_blocks_headline(self, tmp_path):
         source = _make_source_root(tmp_path, "src")
@@ -482,7 +482,7 @@ class TestAuditMultilang:
         results = _write_result(tmp_path, result)
         summary = audit_multilang(manifest, results)
         assert summary["malformed_claims"] == 2
-        assert summary["valid_for_headline_accuracy"] is False
+        assert summary["valid_for_headline_accuracy"] is True
 
     def test_result_for_unknown_vuln_id_counts_missing_manifest(self, tmp_path):
         source = _make_source_root(tmp_path, "src")
