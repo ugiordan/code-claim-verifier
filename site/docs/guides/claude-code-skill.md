@@ -31,7 +31,9 @@ it against the actual codebase using CCV.
 
 1. Make sure CCV is installed:
    ```bash
-   pip install code-claim-verifier
+   git clone https://github.com/ugiordan/code-claim-verifier.git
+   cd code-claim-verifier
+   pip install -e .
    ```
 
 2. Run CCV on the provided reasoning:
@@ -108,12 +110,12 @@ ccv-skill/
 ```markdown
 ---
 description: Verify factual claims in text against the current codebase
-allowed-tools: Bash(ccv *), Bash(pip install code-claim-verifier)
+allowed-tools: Bash(ccv *), Bash(git clone *), Bash(pip install -e *)
 ---
 
 Verify the claims in the provided reasoning text against the current repository.
 
-1. Ensure CCV is installed: `pip install code-claim-verifier`
+1. Ensure CCV is installed: clone the repository and `pip install -e .`
 2. Run: `ccv verify --repo . --reasoning "$REASONING"`
 3. Parse the JSON output and present results as a table:
    - Claim type, parameters, verdict, evidence
@@ -127,7 +129,7 @@ If no reasoning text is provided, ask the user to paste the text they want verif
 ```markdown
 ---
 description: Verify claims in a GitHub PR review comment
-allowed-tools: Bash(ccv *), Bash(gh pr *), Bash(pip install code-claim-verifier)
+allowed-tools: Bash(ccv *), Bash(gh pr *), Bash(git clone *), Bash(pip install -e *)
 ---
 
 Fetch the latest review comments from the current PR and verify each one.
@@ -233,7 +235,7 @@ A more complete skill for security triage contexts:
 ```markdown
 ---
 description: Verify security findings against the codebase
-allowed-tools: Bash(ccv *), Bash(pip install code-claim-verifier), Agent
+allowed-tools: Bash(ccv *), Bash(git clone *), Bash(pip install -e *), Agent
 ---
 
 # Verify Security Findings
@@ -242,7 +244,7 @@ Verify LLM-generated security findings against the actual source code.
 
 ## Steps
 
-1. Install CCV if needed: `pip install code-claim-verifier`
+1. Install CCV if needed: clone the repository and `pip install -e .`
 
 2. For each security finding provided:
    a. Extract the reasoning text

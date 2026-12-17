@@ -258,22 +258,25 @@ Three stages:
 
 ## Installation
 
-```bash
-pip install code-claim-verifier
-```
-
-With LLM providers for CLI:
+CCV is not published on PyPI. Install it from source with an editable install
+so the `ccv` CLI and imports track your checkout:
 
 ```bash
-pip install code-claim-verifier[anthropic]
-pip install code-claim-verifier[openai]
-```
-
-From source:
-
-```bash
-git clone https://github.com/ugiordan/code-claim-verifier
+git clone https://github.com/ugiordan/code-claim-verifier.git
 cd code-claim-verifier
+pip install -e .
+```
+
+With an LLM provider for the CLI:
+
+```bash
+pip install -e ".[anthropic]"
+pip install -e ".[openai]"
+```
+
+With test dependencies:
+
+```bash
 pip install -e ".[test]"
 ```
 

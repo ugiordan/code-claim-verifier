@@ -1,40 +1,9 @@
 # Installation
 
-## From PyPI
-
-```bash
-pip install code-claim-verifier
-```
-
-This installs the core library with no LLM provider dependencies. You'll need to install at least one provider to use the CLI or the built-in `LLMFunction` helpers.
-
-## LLM provider extras
-
-CCV supports Anthropic and OpenAI as extraction backends. Install the one you plan to use:
-
-=== "Anthropic"
-
-    ```bash
-    pip install code-claim-verifier[anthropic]
-    ```
-
-    Requires `ANTHROPIC_API_KEY` in your environment.
-
-=== "OpenAI"
-
-    ```bash
-    pip install code-claim-verifier[openai]
-    ```
-
-    Requires `OPENAI_API_KEY` in your environment.
-
-=== "Both"
-
-    ```bash
-    pip install code-claim-verifier[anthropic,openai]
-    ```
-
 ## From source
+
+CCV is not published on PyPI. Install it from the repository with an editable
+install so the `ccv` CLI and imports track your checkout:
 
 ```bash
 git clone https://github.com/ugiordan/code-claim-verifier.git
@@ -42,7 +11,34 @@ cd code-claim-verifier
 pip install -e .
 ```
 
-With test dependencies:
+## LLM provider extras
+
+CCV supports Anthropic and OpenAI as extraction backends. Install the one you
+plan to use as an extras selector on the same editable install:
+
+=== "Anthropic"
+
+    ```bash
+    pip install -e ".[anthropic]"
+    ```
+
+    Requires `ANTHROPIC_API_KEY` in your environment.
+
+=== "OpenAI"
+
+    ```bash
+    pip install -e ".[openai]"
+    ```
+
+    Requires `OPENAI_API_KEY` in your environment.
+
+=== "Both"
+
+    ```bash
+    pip install -e ".[anthropic,openai]"
+    ```
+
+## Test dependencies
 
 ```bash
 pip install -e ".[test]"

@@ -49,7 +49,9 @@ graph LR
 ## Quick Start
 
 ```bash
-pip install code-claim-verifier
+git clone https://github.com/ugiordan/code-claim-verifier.git
+cd code-claim-verifier
+pip install -e .
 ```
 
 ```python
